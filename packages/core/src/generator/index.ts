@@ -38,6 +38,7 @@ import { collectDnsPolicyEntries, configToYaml } from "./yaml";
 import { shareHealthChecks } from "./shared-health-checks";
 import { isMihomoSupportedProxyNode, normalizeMihomoVlessForGeneration } from "../mihomo/proxy-sanitizer";
 import { getValidDialerRelayGroupNames } from "../subscription/dialer-relay-group-names";
+import { isSubscriptionInfoNode } from "../subscription/info-node-name";
 import { buildPolicyTargetContext } from "./policy-targets";
 import { resolveGroupListenerEntries, type GroupListenerTargetResolution } from "./group-listeners";
 import { buildScopedNodeIdentityKey } from "../node-identity";
@@ -492,7 +493,7 @@ export function generateClashConfig(options: GenerateOptions): ClashConfig {
 
   const { availablePolicyTargets, fallbackPolicyTarget } = buildPolicyTargetContext(
     proxyGroups.map((group) => group.name),
-    outputNodes.filter((node) => !isSubscriptionInfoNodeName(node.name)).map((node) => node.name),
+    outputNodes.filter((node) => !isSubscriptionInfoNode(node)).map((node) => node.name),
   );
   const resolvedListeners = (() => {
     const baseListeners = baseTopLevelPatch.listeners;

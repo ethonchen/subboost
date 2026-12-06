@@ -54,16 +54,27 @@ try {
   const full = await run(["-i", local, "-t", "full"]);
   assert.ok(load(full.stdout)["proxy-groups"].length > load(standard.stdout)["proxy-groups"].length);
 
+  const info = join(directory, "info.yaml");
+  const infoName = "剩余流量: 20 GB";
+  await writeFile(info, JSON.stringify({
+    proxies: [{ name: infoName, type: "http", server: "quota.example", port: 8080 }],
+  }));
   const tagged = await run([
     "-s", `${url}/subscription`, "-p", "机场A",
     "-s", `${url}/subscription`, "--prefix", "机场B",
+    "-i", info, "-p", "机场B",
     "-i", local,
   ]);
   const taggedConfig = load(tagged.stdout);
-  const taggedNames = ["[机场A]Shared", "[机场B]Shared", "Shared"];
+  const taggedInfoName = `[机场B]${infoName}`;
+  const taggedNames = ["[机场A]Shared", "[机场B]Shared", taggedInfoName, "Shared"];
   assert.deepEqual(taggedConfig.proxies.map(({ name }) => name), taggedNames);
   const groupMembers = taggedConfig["proxy-groups"].flatMap((group) => group.proxies ?? []);
   assert.ok(taggedNames.every((name) => groupMembers.includes(name)));
+  assert.deepEqual(
+    taggedConfig["proxy-groups"].filter((group) => group.proxies?.includes(taggedInfoName)).map((group) => group.name),
+    ["🚀 节点选择"],
+  );
 
   await assert.rejects(
     run(["-p", "机场A", "-i", local]),
