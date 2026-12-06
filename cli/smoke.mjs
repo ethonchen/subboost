@@ -54,6 +54,22 @@ try {
   const full = await run(["-i", local, "-t", "full"]);
   assert.ok(load(full.stdout)["proxy-groups"].length > load(standard.stdout)["proxy-groups"].length);
 
+  const tagged = await run([
+    "-s", `${url}/subscription`, "-p", "机场A",
+    "-s", `${url}/subscription`, "--prefix", "机场B",
+    "-i", local,
+  ]);
+  const taggedConfig = load(tagged.stdout);
+  const taggedNames = ["[机场A]Shared", "[机场B]Shared", "Shared"];
+  assert.deepEqual(taggedConfig.proxies.map(({ name }) => name), taggedNames);
+  const groupMembers = taggedConfig["proxy-groups"].flatMap((group) => group.proxies ?? []);
+  assert.ok(taggedNames.every((name) => groupMembers.includes(name)));
+
+  await assert.rejects(
+    run(["-p", "机场A", "-i", local]),
+    (error) => error.code === 1 && /Set --prefix once/.test(error.stderr),
+  );
+
   await assert.rejects(
     run(["-i", local, "-s", `${url}/fail?token=DO_NOT_LOG`, "-o", output]),
     (error) => error.code === 1 && /Source 2: HTTP 403/.test(error.stderr) && !error.stderr.includes("DO_NOT_LOG"),

@@ -14,6 +14,15 @@ chmod +x ./subboost-linux-amd64
   -t standard -o config.yaml
 ```
 
+要在节点名中标记机场，在各自的订阅地址后加 `--prefix` 或 `-p`。例如，机场 A 的「香港 01」会显示为「[机场A]香港 01」。前缀只应用于前面的那个 `-s` 或 `-i`。
+
+```bash
+./subboost-linux-amd64 \
+  -s 'https://airport-a.example/subscribe?token=YOUR_TOKEN' -p '机场A' \
+  -s 'https://airport-b.example/subscribe?token=YOUR_TOKEN' -p '机场B' \
+  -t standard -o config.yaml
+```
+
 `-t` 支持 `minimal`、`standard`（默认）、`full`，也接受 SubBoost 导出的 `subboost-template-config/v1` JSON 文件。可以用 `--export-template` 生成一份可编辑的模板。
 
 ```bash
