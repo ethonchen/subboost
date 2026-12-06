@@ -1,0 +1,76 @@
+name: CLI Release
+
+on:
+  push:
+    branches:
+      - "releases/cli-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+            target: bun-linux-x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            target: bun-linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.22.3"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - run: npm ci --workspace @subboost/core --omit=dev --ignore-scripts
+      - name: Build and test
+        run: |
+          set -euo pipefail
+          binary="dist/subboost-linux-${{ matrix.arch }}"
+          bun build --compile --target=${{ matrix.target }} ./cli/main.ts --outfile "$binary"
+          node ./cli/smoke.mjs "$binary"
+          test "$("$binary" --version)" = "$(node -p "require('./cli/version.json').version")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: subboost-linux-${{ matrix.arch }}
+          path: dist/subboost-linux-${{ matrix.arch }}
+          if-no-files-found: error
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: subboost-linux-*
+          merge-multiple: true
+          path: dist
+      - name: Publish CLI binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./cli/version.json').version")"
+          tag="cli-v${version}"
+          test "$GITHUB_REF_NAME" = "releases/$tag"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists."
+            exit 0
+          fi
+          (cd dist && sha256sum subboost-linux-amd64 subboost-linux-arm64 > SHA256SUMS)
+          gh release create "$tag" dist/subboost-linux-amd64 dist/subboost-linux-arm64 dist/SHA256SUMS \
+            --target "$GITHUB_SHA" --latest=false --title "SubBoost CLI $version" --notes-file cli/README.md
